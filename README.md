@@ -4,7 +4,8 @@
 
 > [!WARNING]
 > 本项目处于开发阶段。功能、配置格式和稳定性都可能变化，尚未经过完整安全审计。
-> 请勿用于生产环境或重要网络场景；当前发布构建使用 debug 签名，仅供测试。
+> 请勿用于生产环境或重要网络场景；发布构建使用项目自己的发布密钥签名，debug 构建使用 debug 签名，
+> 两者签名不同、不能互相覆盖安装。
 
 Root TUN Clash 是一个 Android 上的 root 级 TUN 透明代理客户端：通过 `su` 启动 mihomo
 （Clash Meta）内核并创建 TUN 设备接管流量，不创建 `VpnService`，因此系统中不会出现
@@ -66,22 +67,29 @@ TUN 接口（`net0`）仍可被系统枚举；本项目不承诺接口级完全�
 ```bash
 export JAVA_HOME=/path/to/jdk-17
 export ANDROID_HOME=/path/to/android-sdk
-./gradlew :app:assembleX86Debug :app:assembleArm64Debug
+./gradlew :app:assembleX86Release :app:assembleArm64Release
 ```
+
+正式签名材料不进入仓库：本地放在仓库根目录的 `keystore.properties`（已 gitignore），CI 通过
+`RELEASE_STORE_FILE` / `RELEASE_STORE_PASSWORD` / `RELEASE_KEY_ALIAS` / `RELEASE_KEY_PASSWORD`
+环境变量（GitHub Actions secrets）注入；两者都没有时 release 构建会回退到 debug 签名并给出警告，
+只适合测试。
 
 产物：
 
-- `app/build/outputs/apk/x86/debug/app-x86-debug.apk`
-- `app/build/outputs/apk/arm64/debug/app-arm64-debug.apk`
+- `app/build/outputs/apk/x86/release/app-x86-release.apk`
+- `app/build/outputs/apk/arm64/release/app-arm64-release.apk`
 
+调试构建使用 `:app:assembleX86Debug :app:assembleArm64Debug`（产物在 `.../debug/` 下，debug 签名）。
 请安装与设备 ABI 匹配的 APK；两个包使用同一包名，不能同时安装。Windows 与详细说明见
 [BUILD.md](BUILD.md)。
 
 ## CI 与 Release
 
 - [`.github/workflows/android.yml`](.github/workflows/android.yml)：推送 `main` 或手动触发时构建 x86_64 / arm64-v8a 两个 APK，并运行 JVM 单测。
-- 构建成功后按 `versionName` 创建正式 release（`v1.0.0-stable` → 标签 `v1.0.0-stable`），附带
-  `RootTunClash-<version>-x86_64.apk` 与 `RootTunClash-<version>-arm64-v8a.apk`；两个包均使用 debug 签名，仅供测试。
+- 构建成功后按 `versionName` 创建正式 release（`v1.0.1-stable` → 标签 `v1.0.1-stable`），附带
+  `RootTunClash-<version>-x86_64.apk` 与 `RootTunClash-<version>-arm64-v8a.apk`；两个包由 release 构建产出，
+  在仓库配置了发布签名 secrets 时使用发布密钥签名。
 - Pull Request 只跑构建，不发布。
 
 ## 已知限制
@@ -105,7 +113,7 @@ export ANDROID_HOME=/path/to/android-sdk
 
 ## 状态
 
-当前版本 `1.0.0-stable`（versionCode 6）。欢迎通过 issue 反馈问题；提交 PR 前请确保
+当前版本 `1.0.1-stable`（versionCode 7）。欢迎通过 issue 反馈问题；提交 PR 前请确保
 `:app:testX86DebugUnitTest` 通过。
 
 ## 许可证

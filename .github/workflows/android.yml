@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
+      signed: ${{ steps.signing.outputs.signed }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -43,15 +44,40 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "构建版本：${version}"
 
+      # 正式签名材料只来自仓库 Secrets；未配置时（例如 fork 的 PR）release 构建回退 debug 签名，
+      # 仅用于构建验证，不会触发发布。
+      - name: Prepare release signing key
+        id: signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.p12"
+            {
+              echo "RELEASE_STORE_FILE=$RUNNER_TEMP/release.p12"
+              echo "RELEASE_STORE_PASSWORD=$RELEASE_STORE_PASSWORD"
+              echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS"
+              echo "RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "已加载正式发布签名密钥"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::未配置发布签名 Secrets，release APK 将回退 debug 签名（仅供测试，不用于正式发布）"
+          fi
+
       - name: Build ABI APKs and run JVM tests
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:testX86DebugUnitTest :app:assembleX86Debug :app:assembleArm64Debug
+          ./gradlew --no-daemon :app:testX86DebugUnitTest :app:assembleX86Release :app:assembleArm64Release
 
       - name: Prepare release assets
         run: |
-          cp app/build/outputs/apk/x86/debug/app-x86-debug.apk "RootTunClash-${{ steps.version.outputs.version }}-x86_64.apk"
-          cp app/build/outputs/apk/arm64/debug/app-arm64-debug.apk "RootTunClash-${{ steps.version.outputs.version }}-arm64-v8a.apk"
+          cp app/build/outputs/apk/x86/release/app-x86-release.apk "RootTunClash-${{ steps.version.outputs.version }}-x86_64.apk"
+          cp app/build/outputs/apk/arm64/release/app-arm64-release.apk "RootTunClash-${{ steps.version.outputs.version }}-arm64-v8a.apk"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
@@ -99,13 +125,17 @@ jobs:
             RootTunClash-${{ needs.build.outputs.version }}-arm64-v8a.apk
           body: |
             > [!WARNING]
-            > APK 使用 debug 签名，仅供测试与自用；请安装与设备 ABI 匹配的包，两个包使用同一包名，不能同时安装。
+            > 请安装与设备 ABI 匹配的 APK，两个包使用同一包名，不能同时安装。
+            > APK 由 release 构建产出：配置了发布签名 Secrets 时使用项目发布密钥签名；debug 构建使用 debug 签名，
+            > 两者签名不同、不能互相覆盖安装。旧版 debug 签名安装包请先卸载再安装本版本。
 
             ## 本版内容
-            - 设置页拆分为「风格化 / 配置功能」两个分区
-            - 新增自定义 DNS（支持 IP、DoH、DoT，内置国内兜底）
-            - 新增 MD3 风格选项：色彩对比度、圆角、卡片样式
-            - Shizuku 相关配置默认隐藏，连续点击「关于」卡片 5 次后显示
+            - 全部界面按 Material 3 Expressive 规范重写：弹簧动效、Roboto Flex 可变字体强调排版、扩展形状库与状态形变、动态色彩
+            - 统一组件：分离按钮 / 按钮组 / 形变芯片 / 分段式列表 / 波浪形进度指示器 / 形变加载 / 悬浮工具栏 / 形变对话框 / 菜单与表单
+            - 新增「减弱动态效果」开关（与系统设置叠加）
+            - 订阅解析支持 YAML 锚点、别名与合并键 `<<`
+            - 内核更新在 GitHub API 403 限流时回退到 releases 网页端点
+            - 修复启动崩溃、对话框无法关闭、按钮组按压时中文标签竖排
 
             ## 安装
             - `arm64-v8a`：绝大多数现代手机（推荐）

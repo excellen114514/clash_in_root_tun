@@ -20,11 +20,14 @@ $env:JAVA_HOME   = 'C:\Program Files\Java\jdk-17'
 $env:ANDROID_HOME = 'C:\newclash\android-sdk'
 $env:ANDROID_SDK_ROOT = 'C:\newclash\android-sdk'
 
-# 分别构建 x86_64 与 arm64-v8a
+# 正式构建（release，使用正式发布密钥签名；需要先配置 keystore.properties 或 RELEASE_* 环境变量）
+.\gradlew.bat :app:assembleX86Release :app:assembleArm64Release
+
+# 调试构建（x86_64 与 arm64-v8a，debug 签名）
 .\gradlew.bat :app:assembleX86Debug :app:assembleArm64Debug
 
 # 从零构建（清理中间产物）
-.\gradlew.bat clean :app:assembleX86Debug :app:assembleArm64Debug
+.\gradlew.bat clean :app:assembleX86Release :app:assembleArm64Release
 
 # JVM 单测（两个 flavor 代码相同，跑一个即可）
 .\gradlew.bat :app:testX86DebugUnitTest
@@ -45,11 +48,14 @@ BUILD SUCCESSFUL
 
 | 项目 | x86_64 | arm64-v8a |
 |---|---|---|
-| 路径 | `app\build\outputs\apk\x86\debug\app-x86-debug.apk` | `app\build\outputs\apk\arm64\debug\app-arm64-debug.apk` |
-| 大小 | 42,768,956 字节（40.79 MiB） | 40,806,514 字节（38.92 MiB） |
-| SHA-256 | `28E40783845513B775F94E1B35BBBCF2367DA296E011FD33373DE3A97B9A3D09` | `0E88BDB991FB43C1E955CDCA9EE8FEB83C38DC4C6A38B3A2FD8867876A8E279A` |
-| 版本 | versionCode 6 / versionName 1.0.0-stable | versionCode 6 / versionName 1.0.0-stable |
-| 签名 | debug keystore | debug keystore |
+| 路径 | `app\build\outputs\apk\x86\release\app-x86-release.apk` | `app\build\outputs\apk\arm64\release\app-arm64-release.apk` |
+| 大小 | 39,251,129 字节（37.43 MiB） | 37,660,201 字节（35.92 MiB） |
+| SHA-256 | `e56edb45f95655bd7c825dc41dd9e0bdbfeeed33c466f1edaec2702aac785b25` | `df36310df8f99b9944c49ef8cf28b44d5b10a4bfa734f79aa0ca450666191f63` |
+| 版本 | versionCode 7 / versionName 1.0.1-stable | versionCode 7 / versionName 1.0.1-stable |
+| 签名 | 发布密钥（CN=excellen114514） | 发布密钥（CN=excellen114514） |
+
+> 上表大小与 SHA-256 为 1.0.1-stable 本机构建值；CI 重新打包得到的 APK 哈希可能不同。
+> debug 构建仍输出到 `app\build\outputs\apk\<abi>\debug\app-<abi>-debug.apk`，使用 debug 签名。
 | ABI | `x86_64` | `arm64-v8a` |
 | 内置资源 | `geoip.metadb` / `geosite.dat` | `geoip.metadb` / `geosite.dat` |
 
@@ -119,8 +125,8 @@ packaging {
 | `Could not find com.github.topjohnwu.libsu:core` | 依赖必须来自 JitPack，`settings.gradle.kts` 已声明 `maven("https://jitpack.io")` |
 | `Android Gradle plugin requires Java 17` | 设置 `JAVA_HOME` 指向 JDK 17 |
 | 依赖下载慢 | `settings.gradle.kts` 已内置阿里云镜像，可继续前置 |
-| 想减小 APK | 已按 ABI 拆分；不要再把两个内核放回同一 APK，按需构建 `assembleX86Debug` 或 `assembleArm64Debug` |
-| Release 签名 | `release` 复用 debug 签名便于验收；正式分发请替换 `signingConfigs` |
+| 想减小 APK | 已按 ABI 拆分；不要再把两个内核放回同一 APK，按需构建 `assembleX86Release` 或 `assembleArm64Release` |
+| Release 签名 | 在仓库根目录放 `keystore.properties`（或设置 `RELEASE_*` 环境变量，见第 9 节）；未配置时 release 构建回退 debug 签名并给出警告，仅供测试 |
 
 ## 6. 构建日志核对点
 
@@ -176,3 +182,48 @@ packaging {
 - 设置页分为「风格化 / 配置功能」：风格化为动态取色、深色模式、基准色、色彩对比度（SPEC_2025
   contrastLevel）、圆角（Shapes）与卡片样式（CompositionLocal `LocalCardStyle`）；
   配置功能为应用分流、DNS、网络与 TUN、订阅请求、内核更新、关于。
+
+## 9. 正式签名（发布密钥）
+
+`release` 构建在提供签名材料时使用项目自己的发布密钥签名；签名材料不入库（`keystore.properties`、
+`*.jks`、`*.keystore`、`*.p12` 均在 `.gitignore` 中）。
+
+### 9.1 生成本地发布密钥（只需一次）
+
+```bash
+keytool -genkeypair -v -keystore roottunclash-release.p12 -storetype PKCS12 \
+  -alias roottunclash -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 10000 \
+  -dname "CN=excellen114514, OU=RootTunClash, O=excellen114514, L=Beijing, ST=Beijing, C=CN, EMAILADDRESS=xiuxianing@foxmail.com"
+```
+
+- 当前项目的发布证书 SHA-256 指纹：`C0:45:F0:D1:A3:31:AF:34:F4:28:D2:B6:87:F2:34:B9:53:3B:89:68:B1:FC:7A:EA:D8:0E:A6:C8:17:62:15:DC`
+- **务必离线备份密钥文件与口令**：丢失后无法再发布可覆盖安装的更新；泄露则任何人都能冒名发布。
+- 已有的 debug 签名安装包与发布签名不能互相覆盖，换签名后需要先卸载旧包（会清空应用数据）。
+
+### 9.2 本地构建
+
+在仓库根目录创建 `keystore.properties`（已 gitignore）：
+
+```properties
+storeFile=C:/lennode/tunclash/release-signing/roottunclash-release.p12
+storePassword=******
+keyAlias=roottunclash
+keyPassword=******
+```
+
+然后执行 `.\gradlew.bat :app:assembleX86Release :app:assembleArm64Release`，用 build-tools 的
+`apksigner verify --print-certs` 核对签名者 DN 与 SHA-256 指纹。
+
+### 9.3 CI / GitHub Release
+
+CI 通过环境变量读取同一套材料（由仓库 Secrets 注入，不写入日志）：
+
+| Secret | 含义 |
+|---|---|
+| `RELEASE_KEYSTORE_BASE64` | `.p12` 密钥库文件的 base64（Linux/Mac：`base64 -w0 roottunclash-release.p12`；PowerShell：`[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\roottunclash-release.p12"))`） |
+| `RELEASE_STORE_PASSWORD` | 密钥库口令 |
+| `RELEASE_KEY_ALIAS` | 密钥别名（`roottunclash`） |
+| `RELEASE_KEY_PASSWORD` | 密钥口令（PKCS12 通常与密钥库口令相同） |
+
+工作流在构建前把密钥库解码到 runner 临时目录并导出 `RELEASE_STORE_FILE` 等变量；未配置这些 Secrets
+的 PR 构建会回退 debug 签名（仅供测试），不会发布。
