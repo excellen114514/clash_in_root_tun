@@ -49,10 +49,10 @@ BUILD SUCCESSFUL
 | 项目 | x86_64 | arm64-v8a |
 |---|---|---|
 | 路径 | `app\build\outputs\apk\x86\release\app-x86-release.apk` | `app\build\outputs\apk\arm64\release\app-arm64-release.apk` |
-| 大小 | 39,251,129 字节（37.43 MiB） | 37,660,201 字节（35.92 MiB） |
-| SHA-256 | `e56edb45f95655bd7c825dc41dd9e0bdbfeeed33c466f1edaec2702aac785b25` | `df36310df8f99b9944c49ef8cf28b44d5b10a4bfa734f79aa0ca450666191f63` |
+| 大小 | 39,251,119 字节（37.43 MiB） | 37,660,191 字节（35.92 MiB） |
+| SHA-256 | `eab352b0461e68518c893c63fe9b9f5cdfcab5c8e0299cf92995f0e96ac53b5e` | `e8e5bf73c9e6e22a7c45464b13d20840d4a0e68dd091ed196ba759314a4476a5` |
 | 版本 | versionCode 7 / versionName 1.0.1-stable | versionCode 7 / versionName 1.0.1-stable |
-| 签名 | 发布密钥（CN=excellen114514） | 发布密钥（CN=excellen114514） |
+| 签名 | 发布密钥（CN=excesama） | 发布密钥（CN=excesama） |
 
 > 上表大小与 SHA-256 为 1.0.1-stable 本机构建值；CI 重新打包得到的 APK 哈希可能不同。
 > debug 构建仍输出到 `app\build\outputs\apk\<abi>\debug\app-<abi>-debug.apk`，使用 debug 签名。
@@ -193,10 +193,10 @@ packaging {
 ```bash
 keytool -genkeypair -v -keystore roottunclash-release.p12 -storetype PKCS12 \
   -alias roottunclash -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 10000 \
-  -dname "CN=excellen114514, OU=RootTunClash, O=excellen114514, L=Beijing, ST=Beijing, C=CN, EMAILADDRESS=xiuxianing@foxmail.com"
+  -dname "CN=excesama, OU=RootTunClash, O=excesama, L=Beijing, ST=Beijing, C=CN, EMAILADDRESS=xiuxianing@foxmail.com"
 ```
 
-- 当前项目的发布证书 SHA-256 指纹：`C0:45:F0:D1:A3:31:AF:34:F4:28:D2:B6:87:F2:34:B9:53:3B:89:68:B1:FC:7A:EA:D8:0E:A6:C8:17:62:15:DC`
+- 当前项目的发布证书 SHA-256 指纹：`8A:FF:CE:97:A7:6E:16:2C:00:F1:DF:37:A7:1D:AC:FB:84:D6:46:46:80:F1:B2:14:C2:54:93:C2:2E:27:55:FB`
 - **务必离线备份密钥文件与口令**：丢失后无法再发布可覆盖安装的更新；泄露则任何人都能冒名发布。
 - 已有的 debug 签名安装包与发布签名不能互相覆盖，换签名后需要先卸载旧包（会清空应用数据）。
 
