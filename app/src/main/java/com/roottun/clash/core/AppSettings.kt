@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * 轻量设置存储（SharedPreferences + StateFlow）。
  *
  * 设置分为两类：
- * - 风格化：动态取色、深色模式、基准色、对比度、圆角、卡片样式；
+ * - 风格化：动态取色、深色模式、基准色、对比度、圆角、卡片样式、减弱动态效果；
  * - 配置功能：TUN、DNS、订阅请求、应用分流等运行期参数。
  *
  * 实验功能（Shizuku）默认隐藏，连续点击「关于」卡片 5 次后写入 [State.shizukuUnlocked]。
@@ -34,6 +34,7 @@ object AppSettings {
         val contrast: Contrast = Contrast.STANDARD,
         val cornerStyle: CornerStyle = CornerStyle.DEFAULT,
         val cardStyle: CardStyle = CardStyle.FILLED,
+        val reduceMotion: Boolean = false,
         val tunStack: String = "gvisor",
         val mixedPort: Int = 7890,
         val controllerPort: Int = 9090,
@@ -93,6 +94,7 @@ object AppSettings {
                 .getOrDefault(CornerStyle.DEFAULT),
             cardStyle = runCatching { CardStyle.valueOf(p.getString("cardStyle", "FILLED") ?: "FILLED") }
                 .getOrDefault(CardStyle.FILLED),
+            reduceMotion = p.getBoolean("reduceMotion", false),
             tunStack = p.getString("tunStack", "gvisor") ?: "gvisor",
             mixedPort = p.getInt("mixedPort", 7890),
             controllerPort = p.getInt("controllerPort", 9090),
@@ -125,6 +127,7 @@ object AppSettings {
             putString("contrast", next.contrast.name)
             putString("cornerStyle", next.cornerStyle.name)
             putString("cardStyle", next.cardStyle.name)
+            putBoolean("reduceMotion", next.reduceMotion)
             putString("tunStack", next.tunStack)
             putInt("mixedPort", next.mixedPort)
             putInt("controllerPort", next.controllerPort)

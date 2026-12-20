@@ -71,7 +71,7 @@ internal object MihomoUpdates {
             try {
                 val abi = store.abi()
                 val release = OfficialMihomoRelease.latest()
-                val tag = release.getString("tag_name")
+                val tag = release.tag
                 if (MihomoRelease.compare(tag, store.slots().newest) <= 0) {
                     report("没有更新（官方稳定版 $tag）")
                 } else if (!automatic || mutableState.value.automatic) {

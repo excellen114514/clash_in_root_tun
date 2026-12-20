@@ -3,11 +3,11 @@ package com.roottun.clash.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -15,18 +15,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,12 +43,16 @@ import com.roottun.clash.core.LogBus
 import com.roottun.clash.core.LogExporter
 import com.roottun.clash.core.LogLevel
 import com.roottun.clash.core.LogLine
+import com.roottun.clash.ui.components.ExpressiveFilterChip
+import com.roottun.clash.ui.components.ExpressiveLoading
+import com.roottun.clash.ui.components.ExpressiveSwitch
+import com.roottun.clash.ui.components.ExpressiveTopBar
+import com.roottun.clash.ui.components.ToolbarIconButton
 import com.roottun.clash.ui.theme.AppIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LogConsoleScreen(snackbarHostState: SnackbarHostState) {
     val allLines by LogBus.lines.collectAsStateWithLifecycle()
@@ -77,50 +74,45 @@ fun LogConsoleScreen(snackbarHostState: SnackbarHostState) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("日志控制台") },
+            ExpressiveTopBar(
+                title = "日志控制台",
                 actions = {
-                    IconButton(onClick = { autoScroll = !autoScroll }) {
-                        Icon(
-                            imageVector = if (autoScroll) {
-                                Icons.Filled.KeyboardArrowDown
-                            } else {
-                                Icons.Filled.KeyboardArrowUp
+                    ToolbarIconButton(
+                        icon = if (autoScroll) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                        contentDescription = if (autoScroll) "关闭自动滚动" else "开启自动滚动",
+                        onClick = { autoScroll = !autoScroll },
+                    )
+                    if (exporting) {
+                        Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                            ExpressiveLoading(size = 24.dp)
+                        }
+                    } else {
+                        ToolbarIconButton(
+                            icon = AppIcons.Download,
+                            contentDescription = "下载日志",
+                            onClick = {
+                                exporting = true
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) { LogExporter.export(context) }
+                                    exporting = false
+                                    result.onSuccess { export ->
+                                        snackbarHostState.showSnackbar(
+                                            "日志已下载到 ${export.location}（${export.bytes} 字节）",
+                                        )
+                                    }.onFailure { throwable ->
+                                        snackbarHostState.showSnackbar(
+                                            "下载日志失败：${throwable.message ?: throwable.javaClass.simpleName}",
+                                        )
+                                    }
+                                }
                             },
-                            contentDescription = if (autoScroll) "关闭自动滚动" else "开启自动滚动",
                         )
                     }
-                    IconButton(
-                        enabled = !exporting,
-                        onClick = {
-                            exporting = true
-                            scope.launch {
-                                val result = withContext(Dispatchers.IO) { LogExporter.export(context) }
-                                exporting = false
-                                result.onSuccess { export ->
-                                    snackbarHostState.showSnackbar(
-                                        "日志已下载到 ${export.location}（${export.bytes} 字节）",
-                                    )
-                                }.onFailure { throwable ->
-                                    snackbarHostState.showSnackbar(
-                                        "下载日志失败：${throwable.message ?: throwable.javaClass.simpleName}",
-                                    )
-                                }
-                            }
-                        },
-                    ) {
-                        if (exporting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(AppIcons.Download, contentDescription = "下载日志")
-                        }
-                    }
-                    IconButton(onClick = { LogBus.clear() }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "清空日志")
-                    }
+                    ToolbarIconButton(
+                        icon = Icons.Filled.Delete,
+                        contentDescription = "清空日志",
+                        onClick = { LogBus.clear() },
+                    )
                 },
             )
         },
@@ -130,6 +122,7 @@ fun LogConsoleScreen(snackbarHostState: SnackbarHostState) {
                 .fillMaxSize()
                 .padding(padding),
         ) {
+            // 级别过滤：形变芯片，选中项变为胶囊并切换强调字重。
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -154,7 +147,7 @@ fun LogConsoleScreen(snackbarHostState: SnackbarHostState) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                Switch(checked = autoScroll, onCheckedChange = { autoScroll = it })
+                ExpressiveSwitch(checked = autoScroll, onCheckedChange = { autoScroll = it })
             }
             HorizontalDivider()
 
@@ -170,16 +163,11 @@ fun LogConsoleScreen(snackbarHostState: SnackbarHostState) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = 8.dp,
-                        bottom = 24.dp,
-                    ),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     items(items = filtered, key = { it.id }) { line ->
-                        LogRow(line)
+                        LogRow(line, Modifier.animateItem())
                     }
                 }
             }
@@ -194,16 +182,17 @@ private fun LevelFilterChip(
     selectedLevel: LogLevel,
     onSelect: (LogLevel) -> Unit,
 ) {
-    FilterChip(
+    ExpressiveFilterChip(
         selected = selectedLevel == level,
         onClick = { onSelect(level) },
-        label = { Text(label) },
+        label = label,
     )
 }
 
 @Composable
-private fun LogRow(line: LogLine) {
+private fun LogRow(line: LogLine, modifier: Modifier = Modifier) {
     val colorScheme = MaterialTheme.colorScheme
+    // 级别颜色只用色调角色表达：信息用主色，警告用第三色，错误才用错误色。
     val levelColor = when (line.level) {
         LogLevel.DEBUG -> colorScheme.onSurfaceVariant
         LogLevel.INFO -> colorScheme.primary
@@ -215,7 +204,7 @@ private fun LogRow(line: LogLine) {
             append(line.timeText)
             append("  ")
         }
-        withStyle(SpanStyle(color = levelColor, fontWeight = FontWeight.SemiBold)) {
+        withStyle(SpanStyle(color = levelColor, fontWeight = FontWeight.Bold)) {
             append(line.level.name.padEnd(5))
         }
         withStyle(SpanStyle(color = colorScheme.secondary)) {
@@ -230,6 +219,6 @@ private fun LogRow(line: LogLine) {
         fontFamily = FontFamily.Monospace,
         fontSize = 11.sp,
         lineHeight = 15.sp,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     )
 }

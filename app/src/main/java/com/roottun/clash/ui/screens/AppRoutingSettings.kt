@@ -8,31 +8,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,8 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -57,6 +48,17 @@ import com.roottun.clash.core.AppRoutingMode
 import com.roottun.clash.core.AppRoutingPolicy
 import com.roottun.clash.core.ProxyCore
 import com.roottun.clash.core.ShizukuManager
+import com.roottun.clash.ui.components.ExpressiveFilterChip
+import com.roottun.clash.ui.components.ExpressiveTextField
+import com.roottun.clash.ui.components.PrimaryButton
+import com.roottun.clash.ui.components.SectionCard
+import com.roottun.clash.ui.components.SegmentedRow
+import com.roottun.clash.ui.components.SingleChoiceButtonGroup
+import com.roottun.clash.ui.components.SwitchSettingRow
+import com.roottun.clash.ui.components.TextActionButton
+import com.roottun.clash.ui.components.TonalButton
+import com.roottun.clash.ui.components.WavyLinearProgress
+import com.roottun.clash.ui.components.segmentedItemShapes
 import com.roottun.clash.ui.theme.AppIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -79,9 +81,13 @@ internal fun AppRoutingSettings(core: ProxyCore, showShizuku: Boolean = false) {
     val rootList = AppRoutingPolicy.rootListEnabled(context)
     val shizukuList = showShizuku && AppRoutingPolicy.shizukuListEnabled(context)
 
-    SettingsSection("应用分流") {
+    SectionCard("应用分流") {
         Text("默认关闭。可在应用列表中选择白名单或黑名单模式，并为每个应用单独指定直连/代理。", style = MaterialTheme.typography.bodyMedium)
-        Text("白名单：仅勾选应用经代理，其余直连。黑名单：勾选应用直连，其余按订阅规则。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "白名单：仅勾选应用经代理，其余直连。黑名单：勾选应用直连，其余按订阅规则。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(
             "当前模式：${mode.label}" +
                 (if (rootList) " · root 应用列表已开启" else "") +
@@ -96,7 +102,7 @@ internal fun AppRoutingSettings(core: ProxyCore, showShizuku: Boolean = false) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        FilledTonalButton(onClick = { opened = true }, enabled = !state.busy) { Text("选择应用") }
+        TonalButton(label = "选择应用", enabled = !state.busy, onClick = { opened = true })
         if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall)
     }
     if (opened) {
@@ -112,7 +118,6 @@ internal fun AppRoutingSettings(core: ProxyCore, showShizuku: Boolean = false) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppRoutingEditor(
     core: ProxyCore,
@@ -193,13 +198,14 @@ private fun AppRoutingEditor(
             modifier = Modifier.fillMaxSize(),
             topBar = {
                 TopAppBar(
-                    title = { Text("选择应用") },
+                    title = { Text("选择应用", style = MaterialTheme.typography.titleLargeEmphasized) },
                     actions = {
-                        TextButton(onClick = onClose, enabled = !saving) { Text("取消") }
-                        TextButton(
+                        TextActionButton(label = "取消", enabled = !saving, onClick = onClose)
+                        PrimaryButton(
+                            label = if (saving) "保存中…" else if (state.running) "保存并重启" else "保存",
                             enabled = !saving && !loading && !state.busy && snapshot != null,
                             onClick = {
-                                if (saving) return@TextButton
+                                if (saving) return@PrimaryButton
                                 saving = true
                                 error = ""
                                 scope.launch {
@@ -227,7 +233,7 @@ private fun AppRoutingEditor(
                                     }
                                 }
                             },
-                        ) { Text(if (saving) "保存中…" else if (state.running) "保存并重启" else "保存") }
+                        )
                     },
                 )
             },
@@ -237,16 +243,12 @@ private fun AppRoutingEditor(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("工作模式", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppRoutingMode.entries.forEach { target ->
-                        FilterChip(
-                            selected = mode == target,
-                            onClick = { switchMode(target) },
-                            enabled = !saving,
-                            label = { Text(target.label) },
-                        )
-                    }
-                }
+                SingleChoiceButtonGroup(
+                    options = AppRoutingMode.entries.map { it to it.label },
+                    selected = mode,
+                    onSelect = { switchMode(it) },
+                    enabled = !saving,
+                )
                 Text(
                     when (mode) {
                         AppRoutingMode.OFF -> "关闭：按每个应用的「跟随订阅 / 直连 / 代理」生效。"
@@ -256,33 +258,35 @@ private fun AppRoutingEditor(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                SettingSwitchRow(
+                SwitchSettingRow(
                     title = "通过 root 读取应用列表",
                     subtitle = "默认关闭。系统拒绝或包可见性限制时，用 root 补充应用名称、UID 和图标；不上传数据。",
                     checked = useRoot,
                     enabled = !saving,
-                ) { useRoot = !useRoot }
+                    onToggle = { useRoot = !useRoot },
+                )
                 if (showShizuku && shizukuState.installed) {
-                    SettingSwitchRow(
+                    SwitchSettingRow(
                         title = "通过 Shizuku 读取应用列表",
                         subtitle = "Shizuku 仅用于应用列表/测试 TUN；不会接管本机应用，本机透明代理仍需 root。",
                         checked = useShizuku,
                         enabled = !saving,
-                    ) {
-                        useShizuku = !useShizuku
-                        if (useShizuku && !shizukuState.permission) ShizukuManager.requestPermission()
-                    }
+                        onToggle = {
+                            useShizuku = !useShizuku
+                            if (useShizuku && !shizukuState.permission) ShizukuManager.requestPermission()
+                        },
+                    )
                     when {
-                        !shizukuState.running -> TextButton(
+                        !shizukuState.running -> TextActionButton(
+                            label = "打开 Shizuku 并启动服务",
+                            enabled = !saving,
                             onClick = { ShizukuManager.openManager() },
+                        )
+                        !shizukuState.permission -> TonalButton(
+                            label = "授权 Shizuku",
                             enabled = !saving,
-                        ) { Text("打开 Shizuku 并启动服务") }
-
-                        !shizukuState.permission -> FilledTonalButton(
                             onClick = { ShizukuManager.requestPermission() },
-                            enabled = !saving,
-                        ) { Text("授权 Shizuku") }
-
+                        )
                         else -> Text(
                             "Shizuku 已授权（uid=${shizukuState.uid ?: "?"}，" +
                                 "${if (shizukuState.isRoot) "root" else "shell"}）" +
@@ -295,31 +299,35 @@ private fun AppRoutingEditor(
                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                TextButton(
-                    onClick = { reloadKey++ },
+                TextActionButton(
+                    label = "重新读取应用列表",
                     enabled = !saving && !loading,
-                ) { Text("重新读取应用列表") }
+                    onClick = { reloadKey++ },
+                )
 
                 if (error.isNotEmpty()) {
                     Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     // 包可见性受限时，用户可能还没打开 root 开关；这里给出直接入口。
                     if (snapshot == null && !loading && !saving) {
                         if (!useRoot) {
-                            FilledTonalButton(onClick = { useRoot = true }) { Text("使用 root 读取应用列表") }
+                            TonalButton(label = "使用 root 读取应用列表", onClick = { useRoot = true })
                         }
                         if (showShizuku && shizukuState.installed && !useShizuku) {
-                            FilledTonalButton(onClick = {
-                                useShizuku = true
-                                if (!shizukuState.permission) ShizukuManager.requestPermission()
-                            }) { Text("使用 Shizuku 读取应用列表") }
+                            TonalButton(
+                                label = "使用 Shizuku 读取应用列表",
+                                onClick = {
+                                    useShizuku = true
+                                    if (!shizukuState.permission) ShizukuManager.requestPermission()
+                                },
+                            )
                         }
                         if (useRoot || useShizuku) {
-                            TextButton(onClick = { reloadKey++ }) { Text("重试读取") }
+                            TextActionButton(label = "重试读取", onClick = { reloadKey++ })
                         }
                     }
                 }
                 if (loading) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    WavyLinearProgress(Modifier.fillMaxWidth())
                     Text("正在读取应用列表…", style = MaterialTheme.typography.bodySmall)
                     return@Column
                 }
@@ -357,23 +365,22 @@ private fun AppRoutingEditor(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AppFilter.entries.forEach { target ->
-                        FilterChip(
+                        ExpressiveFilterChip(
                             selected = filter == target,
                             onClick = { filterName = target.name },
-                            label = { Text(target.label) },
+                            label = target.label,
                         )
                     }
                 }
-                OutlinedTextField(
+                ExpressiveTextField(
                     value = query,
                     onValueChange = { query = it },
-                    singleLine = true,
-                    label = { Text("搜索名称或包名") },
+                    label = "搜索名称或包名",
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
                     "已选 $selectedCount · 显示 ${visible.size} / ${apps.size} · 系统应用 ${apps.count { it.system }}",
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMediumEmphasized,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -382,18 +389,21 @@ private fun AppRoutingEditor(
                             "系统应用与用户应用均可分流；共享 UID、系统代发流量和 TUN 内部 DNS 不在此设置范围内。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }
                     if (visible.isEmpty()) {
                         item { Text("没有符合条件的应用", Modifier.padding(vertical = 12.dp)) }
                     }
-                    items(visible, key = { it.pkg }) { app ->
+                    itemsIndexed(visible, key = { _, app -> app.pkg }) { index, app ->
                         AppRow(
                             app = app,
                             mode = mode,
                             route = draftRoutes[app.identity]?.let { runCatching { AppRoute.valueOf(it) }.getOrNull() } ?: AppRoute.FOLLOW,
                             selected = app.identity in draftSelected,
                             saving = saving,
+                            index = index,
+                            count = visible.size,
                             onSelectedChange = { checked ->
                                 draftSelected = HashSet(draftSelected).apply {
                                     if (checked) add(app.identity) else remove(app.identity)
@@ -417,38 +427,32 @@ private fun AppRow(
     route: AppRoute,
     selected: Boolean,
     saving: Boolean,
+    index: Int,
+    count: Int,
     onSelectedChange: (Boolean) -> Unit,
     onRouteChange: (AppRoute) -> Unit,
 ) {
     val selectable = app.selectable && !saving
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .then(
-                if (mode != AppRoutingMode.OFF && selectable) {
-                    Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = onSelectedChange)
+    val label: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                app.label,
+                style = if (selected) {
+                    MaterialTheme.typography.titleSmallEmphasized
                 } else {
-                    Modifier
+                    MaterialTheme.typography.titleSmall
                 },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
-            .heightIn(min = 64.dp)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        AppIcon(app)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    app.label,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (app.system) Badge("系统")
-                if (app.fromRoot) Badge("Root")
-                if (app.fromShizuku) Badge("Shizuku")
-            }
+            if (app.system) Badge("系统")
+            if (app.fromRoot) Badge("Root")
+            if (app.fromShizuku) Badge("Shizuku")
+        }
+    }
+    val support: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 app.pkg,
                 style = MaterialTheme.typography.bodySmall,
@@ -466,21 +470,42 @@ private fun AppRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     AppRoute.entries.forEach { target ->
-                        FilterChip(
+                        ExpressiveFilterChip(
                             selected = route == target,
                             onClick = { onRouteChange(target) },
                             enabled = !saving,
-                            label = { Text(target.label) },
+                            label = target.label,
                         )
                     }
                 }
             }
         }
-        if (mode != AppRoutingMode.OFF && app.selectable) {
-            Checkbox(checked = selected, onCheckedChange = null, enabled = !saving)
+    }
+
+    if (mode != AppRoutingMode.OFF && app.selectable) {
+        // 白名单 / 黑名单：分段式列表项的勾选重载，选中时形状与色调一起形变。
+        SegmentedListItem(
+            checked = selected,
+            onCheckedChange = onSelectedChange,
+            shapes = segmentedItemShapes(index, count),
+            modifier = Modifier.fillMaxWidth(),
+            enabled = selectable,
+            leadingContent = { AppIcon(app) },
+            trailingContent = { Checkbox(checked = selected, onCheckedChange = null, enabled = !saving) },
+            supportingContent = support,
+            content = label,
+        )
+    } else {
+        SegmentedRow(index = index, count = count) {
+            ListItem(
+                headlineContent = label,
+                modifier = Modifier.fillMaxWidth(),
+                supportingContent = support,
+                leadingContent = { AppIcon(app) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
         }
     }
-    HorizontalDivider()
 }
 
 @Composable
@@ -488,7 +513,7 @@ private fun AppIcon(app: AppRoutingPolicy.App) {
     Box(
         modifier = Modifier
             .size(42.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
@@ -510,13 +535,13 @@ private fun AppIcon(app: AppRoutingPolicy.App) {
 private fun Badge(text: String) {
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = RoundedCornerShape(4.dp),
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = MaterialTheme.shapes.extraSmall,
     ) {
         Text(
             text,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
         )
     }
 }

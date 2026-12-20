@@ -47,3 +47,6 @@ tools/portable-gh/
 
 # Agent / workbuddy scratch
 .workbuddy-ai/
+
+# Release signing keystores
+*.p12

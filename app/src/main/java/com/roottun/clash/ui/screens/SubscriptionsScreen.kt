@@ -4,12 +4,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,36 +12,26 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,21 +41,36 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roottun.clash.core.LogBus
 import com.roottun.clash.core.ProxyCore
 import com.roottun.clash.core.Subscription
+import com.roottun.clash.ui.components.DestructiveTextButton
+import com.roottun.clash.ui.components.ExpressiveDialog
+import com.roottun.clash.ui.components.ExpressiveSwitch
+import com.roottun.clash.ui.components.ExpressiveTextField
+import com.roottun.clash.ui.components.ExpressiveTopBar
+import com.roottun.clash.ui.components.OutlinedActionButton
+import com.roottun.clash.ui.components.PrimaryButton
+import com.roottun.clash.ui.components.TextActionButton
+import com.roottun.clash.ui.components.TonalButton
+import com.roottun.clash.ui.components.ToolbarIconButton
+import com.roottun.clash.ui.theme.ExpressiveShapes
+import com.roottun.clash.ui.theme.Motion
+import com.roottun.clash.ui.theme.animateShapeAsState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubscriptionsScreen(
     core: ProxyCore,
@@ -141,23 +140,24 @@ fun SubscriptionsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("订阅") },
+            ExpressiveTopBar(
+                title = "订阅",
                 actions = {
-                    IconButton(
+                    ToolbarIconButton(
+                        icon = Icons.Filled.Refresh,
+                        contentDescription = "刷新全部订阅",
                         enabled = refreshingIds.isEmpty() && subscriptions.any { it.enabled },
                         onClick = { refreshSubscriptions(subscriptions.filter { it.enabled }) },
-                    ) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "刷新全部订阅")
-                    }
+                    )
                 },
             )
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showAddDialog = true },
+                shape = ExpressiveShapes.pill,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("添加订阅") },
+                text = { Text("添加订阅", style = MaterialTheme.typography.labelLargeEmphasized) },
             )
         },
     ) { padding ->
@@ -209,34 +209,38 @@ fun SubscriptionsScreen(
             onDismiss = { showAddDialog = false },
             onAddUrl = { name, url ->
                 val subscription = core.subscriptions.addUrlSubscription(name, url)
-                showAddDialog = false
                 notify("已添加「${subscription.name}」，正在拉取…")
                 refreshSubscriptions(listOf(subscription))
             },
             onPickLocalFile = {
-                showAddDialog = false
                 filePicker.launch(arrayOf("application/yaml", "text/yaml", "text/plain", "*/*"))
             },
         )
     }
 
     pendingDelete?.let { target ->
-        AlertDialog(
+        ExpressiveDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("删除订阅？") },
+            icon = {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            },
+            title = { Text("删除订阅？", style = MaterialTheme.typography.headlineSmallEmphasized) },
             text = { Text("「${target.name}」及其本地缓存将被删除，此操作不可撤销。") },
-            confirmButton = {
-                TextButton(
+            confirmButton = { dismiss ->
+                DestructiveTextButton(
+                    label = "删除",
                     onClick = {
                         core.subscriptions.remove(target.id)
-                        pendingDelete = null
                         notify("已删除「${target.name}」")
+                        dismiss()
                     },
-                ) { Text("删除") }
+                )
             },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
-            },
+            dismissButton = { dismiss -> TextActionButton(label = "取消", onClick = dismiss) },
         )
     }
 }
@@ -251,23 +255,46 @@ private fun SubscriptionCard(
     onRefresh: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    // 选中态：形状放大圆角 + 色调容器；两者都由弹簧过渡。
+    val shape by animateShapeAsState(
+        target = if (subscription.active) ExpressiveShapes.heroCard() else ExpressiveShapes.card(),
+        spec = Motion.spatial(),
+        label = "subscription-shape",
+    )
     val container by animateColorAsState(
-        if (subscription.active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        targetValue = if (subscription.active) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        animationSpec = Motion.effects(),
         label = "活动订阅背景",
     )
     Card(
+        shape = shape,
         colors = CardDefaults.cardColors(containerColor = container),
-        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-            .selectable(selected = subscription.active, enabled = canActivate, role = Role.RadioButton, onClick = onActivate),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .selectable(
+                selected = subscription.active,
+                enabled = canActivate,
+                role = Role.RadioButton,
+                onClick = onActivate,
+            ),
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = subscription.active, onClick = null, enabled = canActivate)
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = subscription.name,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = if (subscription.active) {
+                            MaterialTheme.typography.titleMediumEmphasized
+                        } else {
+                            MaterialTheme.typography.titleMedium
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -277,16 +304,17 @@ private fun SubscriptionCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onRefresh, enabled = !refreshing) {
-                    if (refreshing) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Filled.Refresh, contentDescription = "更新${subscription.name}")
-                    }
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = "删除订阅")
-                }
+                ToolbarIconButton(
+                    icon = Icons.Filled.Refresh,
+                    contentDescription = "更新${subscription.name}",
+                    enabled = !refreshing,
+                    onClick = onRefresh,
+                )
+                ToolbarIconButton(
+                    icon = Icons.Filled.Delete,
+                    contentDescription = "删除订阅",
+                    onClick = onDelete,
+                )
             }
 
             if (subscription.url.isNotBlank()) {
@@ -301,7 +329,6 @@ private fun SubscriptionCard(
             }
 
             subscription.lastError?.let { error ->
-                Spacer(Modifier.height(4.dp))
                 Text(
                     text = "最近错误：$error",
                     style = MaterialTheme.typography.bodySmall,
@@ -311,16 +338,23 @@ private fun SubscriptionCard(
                 )
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider()
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Switch(
+                Text(
+                    text = if (subscription.enabled) "已启用" else "已停用",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ExpressiveSwitch(
                     checked = subscription.enabled,
                     onCheckedChange = { onToggleEnabled() },
-                    modifier = Modifier.semantics { contentDescription = "启用${subscription.name}" },
+                    modifier = Modifier.semantics {
+                        contentDescription = "启用${subscription.name}"
+                    },
                 )
             }
         }
@@ -334,13 +368,13 @@ private fun EmptySubscriptions(modifier: Modifier, onAddClick: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("还没有订阅", style = MaterialTheme.typography.titleLarge)
+            Text("还没有订阅", style = MaterialTheme.typography.headlineSmallEmphasized)
             Text(
                 "支持 Clash/mihomo YAML、base64 分享链接列表，以及本地 YAML 文件（SAF）。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FilledTonalButton(onClick = onAddClick) { Text("添加第一个订阅") }
+            TonalButton(label = "添加第一个订阅", onClick = onAddClick, icon = Icons.Filled.Add)
         }
     }
 }
@@ -355,52 +389,42 @@ private fun AddSubscriptionDialog(
     var url by rememberSaveable { mutableStateOf("") }
     val urlValid = url.trim().startsWith("http://", true) || url.trim().startsWith("https://", true)
 
-    AlertDialog(
+    ExpressiveDialog(
         onDismissRequest = onDismiss,
-        title = { Text("添加订阅") },
+        title = { Text("添加订阅", style = MaterialTheme.typography.headlineSmallEmphasized) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "方式一：填写订阅 URL（自动识别 YAML / base64）",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                OutlinedTextField(
+                Text("方式一：填写订阅 URL（自动识别 YAML / base64）", style = MaterialTheme.typography.labelLarge)
+                ExpressiveTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("名称（可选）") },
-                    singleLine = true,
+                    label = "名称（可选）",
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                ExpressiveTextField(
                     value = url,
                     onValueChange = { url = it },
-                    label = { Text("订阅 URL") },
-                    placeholder = { Text("https://example.com/sub") },
-                    singleLine = true,
+                    label = "订阅 URL",
+                    placeholder = "https://example.com/sub",
                     isError = url.isNotBlank() && !urlValid,
-                    supportingText = {
-                        if (url.isNotBlank() && !urlValid) {
-                            Text("必须以 http:// 或 https:// 开头")
-                        }
-                    },
+                    supportingText = if (url.isNotBlank() && !urlValid) "必须以 http:// 或 https:// 开头" else null,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 HorizontalDivider()
-                Text(
-                    "方式二：选择本地 YAML 文件",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                OutlinedButton(onClick = onPickLocalFile) { Text("通过 SAF 选择文件") }
+                Text("方式二：选择本地 YAML 文件", style = MaterialTheme.typography.labelLarge)
+                OutlinedActionButton(label = "通过 SAF 选择文件", onClick = onPickLocalFile)
             }
         },
-        confirmButton = {
-            TextButton(
-                onClick = { onAddUrl(name, url.trim()) },
+        confirmButton = { dismiss ->
+            PrimaryButton(
+                label = "添加并拉取",
                 enabled = urlValid,
-            ) { Text("添加并拉取") }
+                onClick = {
+                    onAddUrl(name, url.trim())
+                    dismiss()
+                },
+            )
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        },
+        dismissButton = { dismiss -> TextActionButton(label = "取消", onClick = dismiss) },
     )
 }

@@ -4,9 +4,9 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -26,11 +26,13 @@ import com.roottun.clash.core.AppSettings
 val LocalCardStyle = staticCompositionLocalOf { AppSettings.CardStyle.FILLED }
 
 /**
- * Material Design 3 主题（SPEC_2025）。
+ * Material Design 3 Expressive 主题（SPEC_2025 色彩）。
  *
- * 颜色角色由 MaterialKolor 的 Material 3 动态取色引擎生成：
- * [SchemeTonalSpot] + [ColorSpec.SpecVersion.SPEC_2025]，即 2025 版规范（不是 2021 默认）。
- * 所有 Composable 只通过 `MaterialTheme.colorScheme.*` 取色，不硬编码颜色。
+ * - 颜色：全部角色由 MaterialKolor 的动态取色引擎从种子色生成，界面里不出现硬编码颜色；
+ * - 动效：[MotionScheme.expressive]（弹簧物理）；系统或应用内开启「减弱动态效果」时降级为
+ *   [ReducedMotionScheme]；
+ * - 形状：[expressiveShapes] 提供圆角层级，组件形状与状态形变见 [ExpressiveShapes]；
+ * - 排版：[ExpressiveTypography]（Roboto Flex 可变字体 + 强调样式）。
  */
 object Spec2025Schemes {
 
@@ -85,6 +87,25 @@ object Spec2025Schemes {
     }
 }
 
+/** 圆角层级：随「圆角」设置变化；组件形状与状态形变在 [ExpressiveShapes] 中定义。 */
+fun expressiveShapes(style: AppSettings.CornerStyle): Shapes = when (style) {
+    AppSettings.CornerStyle.DEFAULT -> Shapes()
+    AppSettings.CornerStyle.ROUND -> Shapes(
+        extraSmall = RoundedCornerShape(8.dp),
+        small = RoundedCornerShape(14.dp),
+        medium = RoundedCornerShape(22.dp),
+        large = RoundedCornerShape(30.dp),
+        extraLarge = RoundedCornerShape(38.dp),
+    )
+    AppSettings.CornerStyle.SHARP -> Shapes(
+        extraSmall = RoundedCornerShape(2.dp),
+        small = RoundedCornerShape(4.dp),
+        medium = RoundedCornerShape(8.dp),
+        large = RoundedCornerShape(12.dp),
+        extraLarge = RoundedCornerShape(16.dp),
+    )
+}
+
 @Composable
 fun RootTunClashTheme(
     settings: AppSettings.State,
@@ -99,33 +120,25 @@ fun RootTunClashTheme(
     val seed = if (settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         // Keep the same SPEC_2025 roles for wallpaper colors and custom presets.
         colorResource(android.R.color.system_accent1_500).toArgb().toLong() and 0xffffffffL
-    } else settings.seedArgb
+    } else {
+        settings.seedArgb
+    }
     val contrast = if (settings.contrast == AppSettings.Contrast.HIGH) 0.5 else 0.0
     val colorScheme = remember(seed, dark, contrast) { Spec2025Schemes.build(seed, dark, contrast) }
-    val shapes = remember(settings.cornerStyle) {
-        when (settings.cornerStyle) {
-            AppSettings.CornerStyle.DEFAULT -> Shapes()
-            AppSettings.CornerStyle.ROUND -> Shapes(
-                extraSmall = RoundedCornerShape(8.dp),
-                small = RoundedCornerShape(14.dp),
-                medium = RoundedCornerShape(22.dp),
-                large = RoundedCornerShape(30.dp),
-                extraLarge = RoundedCornerShape(38.dp),
-            )
-            AppSettings.CornerStyle.SHARP -> Shapes(
-                extraSmall = RoundedCornerShape(2.dp),
-                small = RoundedCornerShape(4.dp),
-                medium = RoundedCornerShape(8.dp),
-                large = RoundedCornerShape(12.dp),
-                extraLarge = RoundedCornerShape(16.dp),
-            )
-        }
+    val shapes = remember(settings.cornerStyle) { expressiveShapes(settings.cornerStyle) }
+    val reducedMotion = rememberSystemReducedMotion() || settings.reduceMotion
+    val motionScheme = remember(reducedMotion) {
+        if (reducedMotion) ReducedMotionScheme else MotionScheme.expressive()
     }
-    CompositionLocalProvider(LocalCardStyle provides settings.cardStyle) {
-        MaterialTheme(
+    CompositionLocalProvider(
+        LocalCardStyle provides settings.cardStyle,
+        LocalReducedMotion provides reducedMotion,
+    ) {
+        MaterialExpressiveTheme(
             colorScheme = colorScheme,
-            typography = Typography(),
+            motionScheme = motionScheme,
             shapes = shapes,
+            typography = ExpressiveTypography,
             content = content,
         )
     }

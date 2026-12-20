@@ -5,8 +5,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -33,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roottun.clash.core.AppSettings
 import com.roottun.clash.core.ProxyCore
@@ -42,6 +45,7 @@ import com.roottun.clash.ui.screens.NodesScreen
 import com.roottun.clash.ui.screens.SettingsScreen
 import com.roottun.clash.ui.screens.SubscriptionsScreen
 import com.roottun.clash.ui.theme.AppIcons
+import com.roottun.clash.ui.theme.Motion
 
 enum class AppDestination(val label: String) {
     HOME("状态"),
@@ -93,81 +97,99 @@ fun AppRoot(core: ProxyCore) {
         bottomBar = {
             NavigationBar {
                 AppDestination.entries.forEach { item ->
+                    val selected = destination == item
                     NavigationBarItem(
-                        selected = destination == item,
+                        selected = selected,
                         onClick = { destination = item },
                         icon = { Icon(item.icon(), contentDescription = null) },
-                        label = { Text(item.label, maxLines = 1) },
+                        label = {
+                            Text(
+                                text = item.label,
+                                maxLines = 1,
+                                // 选中项用强调字重建立视觉重心，其余保持常规。
+                                style = if (selected) {
+                                    MaterialTheme.typography.labelMediumEmphasized
+                                } else {
+                                    MaterialTheme.typography.labelMedium
+                                },
+                            )
+                        },
                     )
                 }
             }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            // 动效规格在组合期读取（transitionSpec 不是 @Composable 作用域）。
+            val spatial = Motion.spatial<IntOffset>()
+            val fastSpatial = Motion.fastSpatial<IntOffset>()
+            val effects = Motion.effects<Float>()
+            val fastEffects = Motion.fastEffects<Float>()
             AnimatedContent(
                 targetState = destination,
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
                     val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                    (fadeIn(tween(220)) + androidx.compose.animation.slideInHorizontally(tween(220)) { direction * it / 16 }) togetherWith
-                        (fadeOut(tween(160)) + androidx.compose.animation.slideOutHorizontally(tween(160)) { -direction * it / 16 })
+                    // 空间弹簧负责位移，效果弹簧负责透明度；没有固定时长动画。
+                    (fadeIn(effects) + slideInHorizontally(spatial) { direction * it / 8 }) togetherWith
+                        (fadeOut(fastEffects) + slideOutHorizontally(fastSpatial) { -direction * it / 8 })
                 },
                 label = "分区切换",
             ) { page ->
-            pages.SaveableStateProvider(page.name) {
-                when (page) {
-                    AppDestination.HOME -> {
-                        val subscriptions by core.subscriptions.subscriptions.collectAsStateWithLifecycle()
-                        val traffic by core.traffic.collectAsStateWithLifecycle()
-                        val settings by AppSettings.state.collectAsStateWithLifecycle()
-                        val running = proxyState.running
-                        HomeScreen(
-                            state = proxyState,
-                            subscriptions = subscriptions,
-                            traffic = traffic,
-                            showTrafficInNotification = settings.showTrafficNotification,
-                            commandsEnabled = commandsEnabled,
-                            onToggle = { submitProxyCommand { if (running) core.stop() else core.start() } },
-                            onRestart = { submitProxyCommand { core.restart() } },
-                            onRefreshSubscription = { core.refreshActiveSubscription() },
-                            onOpenLogs = { destination = AppDestination.LOGS },
-                            onRetryRoot = { core.refreshRootStatus(force = true) },
-                            onToggleTrafficNotification = {
-                                AppSettings.update { it.copy(showTrafficNotification = !it.showTrafficNotification) }
+                pages.SaveableStateProvider(page.name) {
+                    when (page) {
+                        AppDestination.HOME -> {
+                            val subscriptions by core.subscriptions.subscriptions.collectAsStateWithLifecycle()
+                            val traffic by core.traffic.collectAsStateWithLifecycle()
+                            val settings by AppSettings.state.collectAsStateWithLifecycle()
+                            val running = proxyState.running
+                            HomeScreen(
+                                state = proxyState,
+                                subscriptions = subscriptions,
+                                traffic = traffic,
+                                showTrafficInNotification = settings.showTrafficNotification,
+                                commandsEnabled = commandsEnabled,
+                                onToggle = { submitProxyCommand { if (running) core.stop() else core.start() } },
+                                onRestart = { submitProxyCommand { core.restart() } },
+                                onRefreshSubscription = { core.refreshActiveSubscription() },
+                                onOpenLogs = { destination = AppDestination.LOGS },
+                                onRetryRoot = { core.refreshRootStatus(force = true) },
+                                onToggleTrafficNotification = {
+                                    AppSettings.update { it.copy(showTrafficNotification = !it.showTrafficNotification) }
+                                },
+                            )
+                        }
+                        AppDestination.SUBSCRIPTIONS -> SubscriptionsScreen(
+                            core = core,
+                            snackbarHostState = snackbar,
+                            canActivate = commandsEnabled,
+                            onActivate = { id ->
+                                if (!commandSubmitted && !core.state.value.busy && core.subscriptions.activeSubscription()?.id != id) {
+                                    val activate = {
+                                        core.subscriptions.setActive(id)
+                                        core.onActiveSubscriptionChanged()
+                                    }
+                                    if (core.state.value.running) submitProxyCommand(activate) else activate()
+                                }
                             },
                         )
+                        AppDestination.NODES -> {
+                            val nodes by core.nodes.collectAsStateWithLifecycle()
+                            NodesScreen(
+                                proxyState = proxyState,
+                                nodes = nodes,
+                                commandsEnabled = commandsEnabled,
+                                onRefresh = { if (!core.nodes.value.loading) core.refreshNodes() },
+                                onSelect = { group, member -> core.selectNode(group, member) },
+                                onTestGroup = { group -> core.testGroupLatency(group) },
+                                onTestNode = { name -> core.testNodeLatency(name) },
+                                onStartProxy = { submitProxyCommand { core.start() } },
+                            )
+                        }
+                        AppDestination.LOGS -> LogConsoleScreen(snackbarHostState = snackbar)
+                        AppDestination.SETTINGS -> SettingsScreen(core)
                     }
-                    AppDestination.SUBSCRIPTIONS -> SubscriptionsScreen(
-                        core = core,
-                        snackbarHostState = snackbar,
-                        canActivate = commandsEnabled,
-                        onActivate = { id ->
-                            if (!commandSubmitted && !core.state.value.busy && core.subscriptions.activeSubscription()?.id != id) {
-                                val activate = {
-                                    core.subscriptions.setActive(id)
-                                    core.onActiveSubscriptionChanged()
-                                }
-                                if (core.state.value.running) submitProxyCommand(activate) else activate()
-                            }
-                        },
-                    )
-                    AppDestination.NODES -> {
-                        val nodes by core.nodes.collectAsStateWithLifecycle()
-                        NodesScreen(
-                            proxyState = proxyState,
-                            nodes = nodes,
-                            commandsEnabled = commandsEnabled,
-                            onRefresh = { if (!core.nodes.value.loading) core.refreshNodes() },
-                            onSelect = { group, member -> core.selectNode(group, member) },
-                            onTestGroup = { group -> core.testGroupLatency(group) },
-                            onTestNode = { name -> core.testNodeLatency(name) },
-                            onStartProxy = { submitProxyCommand { core.start() } },
-                        )
-                    }
-                    AppDestination.LOGS -> LogConsoleScreen(snackbarHostState = snackbar)
-                    AppDestination.SETTINGS -> SettingsScreen(core)
                 }
-            }
             }
         }
     }
