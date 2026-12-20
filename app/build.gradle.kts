@@ -116,6 +116,8 @@ dependencies {
 
     implementation("org.yaml:snakeyaml:2.2")
     testImplementation("junit:junit:4.13.2")
+    // Real org.json implementation for JVM unit tests (android.jar only ships stubs).
+    testImplementation("org.json:json:20240303")
 
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.activity:activity-compose:1.10.1")
