@@ -94,13 +94,25 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
-        freeCompilerArgs.add("-Xjvm-default=all")
+        freeCompilerArgs.addAll(
+            "-Xjvm-default=all",
+            // The whole UI layer is built on Material 3 Expressive APIs (still experimental upstream).
+            "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+            "-opt-in=androidx.compose.material3.ExperimentalMaterial3ExpressiveApi",
+            // Variable-font axis settings on Font(resId, ...).
+            "-opt-in=androidx.compose.ui.text.ExperimentalTextApi",
+        )
     }
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2025.06.01")
-    implementation(composeBom)
+    // Material 3 Expressive components (MaterialShapes / MotionScheme / SplitButton / ButtonGroup /
+    // FloatingToolbar / WavyProgressIndicator / LoadingIndicator / SegmentedListItem) only ship in
+    // material3 1.5.x. The 1.5.0 stable line requires compileSdk 37 + AGP 9.1, which this project
+    // does not target, so we pin the newest Expressive-capable pair that still builds against
+    // compileSdk 35 / AGP 8.9. Versions are explicit instead of BOM-driven because no released BOM
+    // maps to this pair.
+    val composeVersion = "1.11.0-beta02"
 
     implementation("org.yaml:snakeyaml:2.2")
     testImplementation("junit:junit:4.13.2")
@@ -111,10 +123,18 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
 
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material3:material3:1.5.0-alpha18")
+    implementation("androidx.compose.ui:ui:$composeVersion")
+    implementation("androidx.compose.ui:ui-graphics:$composeVersion")
+    implementation("androidx.compose.ui:ui-text:$composeVersion")
+    implementation("androidx.compose.ui:ui-tooling-preview:$composeVersion")
+    implementation("androidx.compose.foundation:foundation:$composeVersion")
+    implementation("androidx.compose.animation:animation:$composeVersion")
+    implementation("androidx.compose.runtime:runtime:$composeVersion")
+    // Shape morphing (MaterialShapes -> RoundedPolygon / Morph) is exposed through material3.
+    implementation("androidx.graphics:graphics-shapes:1.0.1")
+    // material3 1.5 no longer pulls in the icon set; the UI uses the frozen core icon artifact.
+    implementation("androidx.compose.material:material-icons-core:1.7.8")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
@@ -130,5 +150,5 @@ dependencies {
     // MaterialKolor's Material 3 color engine (SPEC_2025 dynamic schemes).
     implementation("com.materialkolor:material-color-utilities:4.0.5")
 
-    debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-tooling:$composeVersion")
 }

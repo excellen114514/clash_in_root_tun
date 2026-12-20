@@ -19,13 +19,40 @@ VPN 连接。
 - Shizuku 实验：应用列表回退；TestNetworkManager 测试 TUN 创建/销毁（仅热点/网络共享测试，不接管本机应用）
 - 主页面流量卡片；可在通知栏显示累计流量与速率
 - 自定义 DNS：国内 / Google / Cloudflare 预设，或逐条填写 IP、DoH、DoT；始终保留国内兜底
-- 设置页分为「风格化 / 配置功能」两个分区；风格化支持动态取色、深色模式、基准色、色彩对比度、圆角与卡片样式
+- 设置页分为「风格化 / 配置功能」两个分区；风格化支持动态取色、深色模式、基准色、色彩对比度、圆角、卡片样式与减弱动态效果
 - mihomo 官方稳定版检查、SHA-256 校验、下次启动切换与旧版回退
 - 日志控制台、级别过滤与日志导出
 
 > Shizuku 相关配置默认隐藏，连续点击设置页「关于」卡片 5 次后显示；再次点击「隐藏实验功能」可收起。
 
 TUN 接口（`net0`）仍可被系统枚举；本项目不承诺接口级完全隐藏。
+
+## 界面：Material 3 Expressive
+
+整个界面（状态、订阅、节点、日志、设置、应用分流）统一使用 Material 3 Expressive 设计语言，
+设计令牌与组件位于 `app/src/main/java/com/roottun/clash/ui/theme` 与 `ui/components`：
+
+- **动效**：`MaterialExpressiveTheme` + `MotionScheme.expressive()`；位移 / 缩放 / 形状 / 布局变化
+  使用空间弹簧，颜色 / 透明度 / 阴影使用效果弹簧，界面中不出现 tween 或固定时长动画。
+  系统「减少动态效果」（动画缩放为 0）或设置页「减弱动态效果」开启时，自动切换为临界阻尼、
+  无回弹的 `ReducedMotionScheme`。
+- **排版**：内置 Roboto Flex 可变字体（`res/font/roboto_flex.ttf`，OFL 许可见
+  `licenses/RobotoFlex-OFL.txt`），正文 `FlexText`，标题 / 关键操作 `FlexDisplay`；
+  `…Emphasized` 样式只用于关键操作、标题、选中态与层级信息。
+- **形状**：`ExpressiveShapes` 提供按钮、切换按钮、芯片、图标按钮、列表项、卡片、对话框、
+  输入框、菜单、工具栏的形状令牌；按压 / 选中 / 展开时由组件自带的形变过渡，状态徽标等服务
+  用 `MaterialShapes` 多边形形变（`PolygonMorphShape`）。
+- **色彩**：只使用 `MaterialTheme.colorScheme` 角色（SPEC_2025 动态取色）；强调色用于主操作与
+  关键状态，错误色只用于错误与破坏性操作。
+- **组件**：分离按钮（主操作 + 关联菜单）、连接式按钮组、形变芯片、分段式列表
+  （`SegmentedListItem` / `SegmentedButton`）、波浪形进度指示器、形变加载指示器、灵活悬浮工具栏、
+  形变切换控件与带形状参数的菜单 / 表单元素。
+
+组件清单与逐条规范对照见 [docs/DESIGN_M3_EXPRESSIVE.md](docs/DESIGN_M3_EXPRESSIVE.md)。
+
+> 依赖说明：Expressive 组件需要 `androidx.compose.material3:material3:1.5.0-alpha18` 与
+> `androidx.compose.*:1.11.0-beta02`（不随 BOM 发布；`material3` 1.5.0 稳定版要求 compileSdk 37 +
+> AGP 9.1，本项目仍以 compileSdk 35 / AGP 8.9 构建）。版本在 `app/build.gradle.kts` 中显式固定。
 
 ## 环境
 
@@ -84,4 +111,3 @@ export ANDROID_HOME=/path/to/android-sdk
 ## 许可证
 
 本项目使用 [MIT License](LICENSE)。
-
